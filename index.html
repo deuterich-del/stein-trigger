@@ -4,37 +4,38 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Stein Trigger - Creator MARS</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://w3.org' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%231f2937'/><text x='50' y='68' font-size='58' text-anchor='middle'>🪨</text></svg>">
 <style>
   * { box-sizing: border-box; font-family: sans-serif; }
   body { margin: 0; background: #111827; color: #f9fafb; display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
-  header { background: #1f2937; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #374151; }
+  header { background: #1f2937; padding: 8px 14px; display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #374151; flex-shrink: 0; }
   .brand { display: flex; align-items: center; gap: 10px; }
-  .stone-logo { width: 40px; height: 40px; background: #374151; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1.6rem; border: 1px solid #6b7280; }
-  .brand-title { font-size: 1.25rem; font-weight: 800; }
-  .brand-sub { font-size: 0.78rem; color: #10b981; font-weight: 700; }
-  .datetime { text-align: right; font-size: 1.05rem; font-weight: 800; }
-  .datetime span { display: block; font-size: 0.8rem; color: #9ca3af; }
+  .stone-logo { width: 38px; height: 38px; background: #374151; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; border: 1px solid #6b7280; }
+  .brand-title { font-size: 1.2rem; font-weight: 800; }
+  .brand-sub { font-size: 0.75rem; color: #10b981; font-weight: 700; }
+  .datetime { text-align: right; font-size: 1rem; font-weight: 800; }
+  .datetime span { display: block; font-size: 0.78rem; color: #9ca3af; }
   #mapWrap { position: relative; flex-grow: 1; width: 100%; background: #1e293b; }
   #map { width: 100%; height: 100%; z-index: 1; }
-  #toast { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); background: #10b981; color: #064e3b; font-weight: 800; padding: 10px 10px 28px 10px; border-radius: 20px; z-index: 9999; display: none; }
-  .controls { background: #1f2937; padding: 10px; border-top: 2px solid #374151; z-index: 2; }
+  #toast { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); background: #10b981; color: #064e3b; font-weight: 800; padding: 8px 16px; border-radius: 20px; z-index: 9999; display: none; }
+  .controls { background: #1f2937; padding: 8px 10px 26px 10px; border-top: 2px solid #374151; z-index: 2; flex-shrink: 0; }
   .trigger-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 8px; }
   .trigger-col { display: flex; flex-direction: column; gap: 4px; }
-  .btn-trig { border: none; border-radius: 10px; padding: 12px 6px; color: #fff; font-weight: 800; font-size: 0.95rem; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; }
-  .btn-trig .ico { font-size: 1.6rem; }
+  .btn-trig { border: none; border-radius: 10px; padding: 10px 6px; color: #fff; font-weight: 800; font-size: 0.9rem; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .btn-trig .ico { font-size: 1.5rem; }
   .t-stone { background: #4b5563; border: 1px solid #9ca3af; }
   .t-branch { background: #92400e; border: 1px solid #f59e0b; }
   .t-warn { background: #dc2626; border: 1px solid #f87171; }
-  .btn-note-sub { background: #374151; color: #e5e7eb; border: 1px solid #4b5563; border-radius: 6px; padding: 5px; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
+  .btn-note-sub { background: #374151; color: #e5e7eb; border: 1px solid #4b5563; border-radius: 6px; padding: 5px; font-size: 0.75rem; font-weight: 700; cursor: pointer; }
   .bottom-bar { display: flex; gap: 8px; }
-  .btn-action { flex: 1; padding: 10px; border: none; border-radius: 8px; font-weight: 700; font-size: 0.85rem; cursor: pointer; }
+  .btn-action { flex: 1; padding: 10px 6px; border: none; border-radius: 8px; font-weight: 700; font-size: 0.82rem; cursor: pointer; }
   .btn-gps { background: #2563eb; color: #fff; }
   .btn-share { background: #10b981; color: #064e3b; }
   .btn-mode { background: #374151; color: #fff; border: 1px solid #6b7280; }
   .btn-mode.active { background: #f59e0b; color: #111827; }
-  .custom-pin { font-size: 1.4rem; text-align: center; line-height: 30px; width: 34px; height: 34px; background: #111827; border-radius: 50%; border: 2px solid #fff; }
   .pin-wrap { display: flex; flex-direction: column; align-items: center; }
-  .pin-note { background: rgba(17, 24, 39, 0.92); color: #fde68a; border: 1px solid #f59e0b; border-radius: 6px; padding: 1px 6px; font-size: 0.72rem; font-weight: 700; white-space: nowrap; margin-top: 2px; box-shadow: 0 2px 4px rgba(0,0,0,0.8); }
+  .custom-pin { font-size: 1.4rem; text-align: center; line-height: 30px; width: 34px; height: 34px; background: #111827; border-radius: 50%; border: 2px solid #fff; }
+  .pin-note { background: rgba(17, 24, 39, 0.92); color: #fde68a; border: 1px solid #f59e0b; border-radius: 6px; padding: 1px 6px; font-size: 0.72rem; font-weight: 700; white-space: nowrap; margin-top: 2px; }
   .popup-box { color: #111827; min-width: 180px; }
   .btn-del-pin { margin-top: 8px; width: 100%; background: #10b981; color: #fff; border: none; padding: 8px; border-radius: 6px; font-weight: 700; cursor: pointer; }
   .pick-btn { display: block; width: 100%; margin: 4px 0; padding: 7px; border: none; border-radius: 6px; color: #fff; font-weight: 700; cursor: pointer; text-align: left; }
@@ -79,8 +80,7 @@
     <button class="btn-action btn-share" onclick="shareMap()">Karte teilen (<span id="countBadge">0</span>)</button>
   </div>
 </div>
-
- <script>
+<script>
 function updateClock() {
   var d = new Date();
   document.getElementById("liveTime").textContent = d.toLocaleTimeString("de-DE");
@@ -112,7 +112,7 @@ function toast(m) {
 var lat = 48.7369, lng = 11.1835, items = [], pins = {}, clickMode = false, map = null, userPin = null;
 var meta = { 1: { name: "Stein", ico: "&#129704;" }, 2: { name: "Äste/Baum", ico: "&#129717;" }, 3: { name: "Achtung", ico: "&#9888;&#65039;" } };
 
- function triggerGPS(t, ask) {
+function triggerGPS(t, ask) {
   beep(t);
   var note = ask ? (prompt("Notiz eingeben:") || "") : "";
   addItem(lat, lng, t, note);
@@ -150,12 +150,7 @@ function addItem(la, ln, t, note) {
   if (!map || !window.L) return;
   var m = meta[obj.t] || meta[1];
   var noteBadge = obj.note ? "<div class=pin-note>" + obj.note + "</div>" : "";
-  var ic = L.divIcon({
-    className: "",
-    html: "<div class=pin-wrap><div class=custom-pin>" + m.ico + "</div>" + noteBadge + "</div>",
-    iconSize: L.point(120, 56),
-    iconAnchor: L.point(60, 17)
-  });
+  var ic = L.divIcon({ className: "", html: "<div class=pin-wrap><div class=custom-pin>" + m.ico + "</div>" + noteBadge + "</div>", iconSize: L.point(120, 56), iconAnchor: L.point(60, 17) });
   var html = "<div class=popup-box><b>" + m.name + "</b> (" + obj.time + ")<br>" + (obj.note ? "Notiz: " + obj.note + "<br>" : "") + "<button class=btn-del-pin onclick=delPin('" + obj.id + "')>Erledigt / Entfernen</button></div>";
   pins[obj.id] = L.marker(L.latLng(obj.lat, obj.lng), { icon: ic }).addTo(map).bindPopup(html);
 }
@@ -197,23 +192,19 @@ function shareMap() {
   if (navigator.share) { navigator.share({ title: "Stein Trigger Karte", text: txt }); }
   else { navigator.clipboard.writeText(txt); toast("Karten-Link kopiert!"); }
 }
+
 function startMap() {
   map = L.map("map").setView(L.latLng(lat, lng), 16);
-  var t1 = "https://";
-  var t2 = "server" + ".arcgisonline.com";
-  var t3 = "/ArcGIS/rest/services/World_Imagery/MapServer/tile/";
+  var t1 = "https://", t2 = "server" + ".arcgisonline.com", t3 = "/ArcGIS/rest/services/World_Imagery/MapServer/tile/";
   L.tileLayer(t1 + t2 + t3 + "{z}/{y}/{x}", { maxZoom: 19 }).addTo(map);
-
   map.on("click", function(e) {
     if (!clickMode) return;
     var la = e.latlng.lat, ln = e.latlng.lng;
     L.popup().setLatLng(e.latlng).setContent("<div class=popup-box><b>Markieren:</b><button class=pick-btn style=background:#4b5563 onclick=pickMap("+la+","+ln+",1)>Stein</button><button class=pick-btn style=background:#92400e onclick=pickMap("+la+","+ln+",2)>Äste/Baum</button><button class=pick-btn style=background:#dc2626 onclick=pickMap("+la+","+ln+",3)>Achtung</button></div>").openOn(map);
   });
-
   if (navigator.geolocation) {
     navigator.geolocation.watchPosition(function(p) { showUserLocation(p.coords.latitude, p.coords.longitude, !userPin); }, null, { enableHighAccuracy: true });
   }
-
   var params = new URLSearchParams(window.location.search);
   var shared = params.get("d");
   if (shared) {
@@ -222,7 +213,6 @@ function startMap() {
     var saved = localStorage.getItem("st_mars");
     if (saved) items = JSON.parse(saved);
   }
-
   if (items.length) {
     items.forEach(drawPin);
     document.getElementById("countBadge").textContent = items.length;
@@ -239,5 +229,4 @@ var s = document.createElement("script"); s.src = u1 + u2 + u3 + "leaflet.min.js
 </html>
 
 
-
-
+ 
