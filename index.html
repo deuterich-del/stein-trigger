@@ -33,6 +33,8 @@
   .btn-mode { background: #374151; color: #fff; border: 1px solid #6b7280; }
   .btn-mode.active { background: #f59e0b; color: #111827; }
   .custom-pin { font-size: 1.4rem; text-align: center; line-height: 30px; width: 34px; height: 34px; background: #111827; border-radius: 50%; border: 2px solid #fff; }
+  .pin-wrap { display: flex; flex-direction: column; align-items: center; }
+  .pin-note { background: rgba(17, 24, 39, 0.92); color: #fde68a; border: 1px solid #f59e0b; border-radius: 6px; padding: 1px 6px; font-size: 0.72rem; font-weight: 700; white-space: nowrap; margin-top: 2px; box-shadow: 0 2px 4px rgba(0,0,0,0.8); }
   .popup-box { color: #111827; min-width: 180px; }
   .btn-del-pin { margin-top: 8px; width: 100%; background: #10b981; color: #fff; border: none; padding: 8px; border-radius: 6px; font-weight: 700; cursor: pointer; }
   .pick-btn { display: block; width: 100%; margin: 4px 0; padding: 7px; border: none; border-radius: 6px; color: #fff; font-weight: 700; cursor: pointer; text-align: left; }
@@ -130,77 +132,72 @@ function pickMap(la, ln, t) {
   beep(t);
   if (map) map.closePopup();
   var note = prompt("Notiz (optional):") || "";
-  addItem(la, ln, t, note);
-  toast(meta[t].name + " gesetzt!");
-}
-
-function addItem(la, ln, t, note) {
-  var id = String(Date.now());
-  var time = new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
-  var obj = { id: id, lat: la, lng: ln, t: t, note: note, time: time };
-  items.push(obj);
-  drawPin(obj);
-  localStorage.setItem("st_mars", JSON.stringify(items));
-  document.getElementById("countBadge").textContent = items.length;
-}
-
 function drawPin(obj) {
   if (!map || !window.L) return;
   var m = meta[obj.t] || meta[1];
-  var ic = L.divIcon({ className: "", html: "<div class=custom-pin>" + m.ico + "</div>", iconSize: L.point(34, 34), iconAnchor: L.point(17, 17) });
+  var noteBadge = obj.note ? "<div class=pin-note>" + obj.note + "</div>" : "";
+  var ic = L.divIcon({
+    className: "",
+    html: "<div class=pin-wrap><div class=custom-pin>" + m.ico + "</div>" + noteBadge + "</div>",
+    iconSize: L.point(120, 56),
+    iconAnchor: L.point(60, 17)
+  });
   var html = "<div class=popup-box><b>" + m.name + "</b> (" + obj.time + ")<br>" + (obj.note ? "Notiz: " + obj.note + "<br>" : "") + "<button class=btn-del-pin onclick=delPin('" + obj.id + "')>Erledigt / Entfernen</button></div>";
   pins[obj.id] = L.marker(L.latLng(obj.lat, obj.lng), { icon: ic }).addTo(map).bindPopup(html);
-}
-
-function delPin(id) {
-  beep(2);
-  if (map && pins[id]) { map.removeLayer(pins[id]); delete pins[id]; }
-  items = items.filter(function(x) { return x.id !== id; });
-  localStorage.setItem("st_mars", JSON.stringify(items));
-  document.getElementById("countBadge").textContent = items.length;
-  toast("Entfernt!");
-}
-
-function centerGPS() {
-  beep(1);
-  if (!navigator.geolocation) return alert("Kein GPS");
-  navigator.geolocation.getCurrentPosition(function(p) {
-    lat = p.coords.latitude; lng = p.coords.longitude;
-    if (map) map.setView(L.latLng(lat, lng), 18);
-    toast("Standort aktualisiert");
-  }, function() { alert("Am PC einfach Auf Karte tippen: AN nutzen!"); });
 }
 
 function shareMap() {
   beep(1);
   if (!items.length) return alert("Keine Marker gesetzt!");
-  var txt = "Stein Trigger (MARS):\n";
-  items.forEach(function(x, i) { txt += (i+1) + ". " + meta[x.t].name + " " + x.note + " https://google.com" + x.lat + "," + x.lng + "\n"; });
-  navigator.clipboard.writeText(txt);
-  alert("Marker-Liste kopiert!");
+  var code = btoa(encodeURIComponent(JSON.stringify(items)));
+  var link = window.location.origin + window.location.pathname + "?d=" + code;
+  var txt = "Stein Trigger (MARS) - " + items.length + " Marker:\n";
+  items.forEach(function(x, i) {
+    txt += (i + 1) + ". " + meta[x.t].name + (x.note ? " (" + x.note + ")" : "") + "\n";
+  });
+  txt += "\nKarte direkt oeffnen:\n" + link;
+
+  if (navigator.share) {
+    navigator.share({ title: "Stein Trigger Karte", text: txt });
+  } else {
+    navigator.clipboard.writeText(txt);
+    toast("Karten-Link in Zwischenablage kopiert!");
+  }
 }
 
 function startMap() {
   map = L.map("map").setView(L.latLng(lat, lng), 16);
-    var t1 = "https://";
+  var t1 = "https://";
   var t2 = "server" + ".arcgisonline.com";
   var t3 = "/ArcGIS/rest/services/World_Imagery/MapServer/tile/";
   var tile = t1 + t2 + t3 + "{z}/{y}/{x}";
   L.tileLayer(tile, { maxZoom: 19 }).addTo(map);
+
   map.on("click", function(e) {
     if (!clickMode) return;
     var la = e.latlng.lat, ln = e.latlng.lng;
-    L.popup().setLatLng(e.latlng).setContent("<div class=popup-box><b>Markieren:</b><button class=pick-btn style=background:#4b5563 onclick=pickMap("+la+","+ln+",1)>Stein</button><button class=pick-btn style=background:#92400e onclick=pickMap("+la+","+ln+",2)>Äste/Baum</button><button class=pick-btn style=background:#dc2626 onclick=pickMap("+la+","+ln+",3)>Achtung</button></div>").openOn(map);
+    L.popup().setLatLng(e.latlng).setContent("<div class=popup-box><b>Markieren:</b><button class=pick-btn style=background:#4b5563 onclick=pickMap("+la+","+ln+",1)>Stein</button><button class=pick-btn style=background:#92400e onclick=pickMap("+la+","+ln+",2)>Aeste/Baum</button><button class=pick-btn style=background:#dc2626 onclick=pickMap("+la+","+ln+",3)>Achtung</button></div>").openOn(map);
   });
-  var saved = localStorage.getItem("st_mars");
-  if (saved) {
-    items = JSON.parse(saved);
+
+  var params = new URLSearchParams(window.location.search);
+  var shared = params.get("d");
+  if (shared) {
+    try {
+      items = JSON.parse(decodeURIComponent(atob(shared)));
+      localStorage.setItem("st_mars", JSON.stringify(items));
+    } catch(e) {}
+  } else {
+    var saved = localStorage.getItem("st_mars");
+    if (saved) items = JSON.parse(saved);
+  }
+
+  if (items.length) {
     items.forEach(drawPin);
     document.getElementById("countBadge").textContent = items.length;
+    var last = items[items.length - 1];
+    map.setView(L.latLng(last.lat, last.lng), 17);
   }
 }
-
-var u1 = "https://";
 var u2 = "cdnjs" + ".cloudflare.com";
 var u3 = "/ajax/libs/leaflet/1.9.4/";
 
