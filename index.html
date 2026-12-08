@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Stein Trigger - Creator MARS</title>
+<style>
+  * { box-sizing: border-box; font-family: sans-serif; }
+  body { margin: 0; background: #111827; color: #f9fafb; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+  header { background: #1f2937; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #374151; }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .stone-logo { width: 40px; height: 40px; background: #374151; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1.6rem; border: 1px solid #6b7280; }
+  .brand-title { font-size: 1.25rem; font-weight: 800; }
+  .brand-sub { font-size: 0.78rem; color: #10b981; font-weight: 700; }
+  .datetime { text-align: right; font-size: 1.05rem; font-weight: 800; }
+  .datetime span { display: block; font-size: 0.8rem; color: #9ca3af; }
+  #mapWrap { position: relative; flex-grow: 1; width: 100%; background: #1e293b; }
+  #map { width: 100%; height: 100%; z-index: 1; }
+  #toast { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); background: #10b981; color: #064e3b; font-weight: 800; padding: 8px 16px; border-radius: 20px; z-index: 9999; display: none; }
+  .controls { background: #1f2937; padding: 10px; border-top: 2px solid #374151; z-index: 2; }
+  .trigger-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+  .trigger-col { display: flex; flex-direction: column; gap: 4px; }
+  .btn-trig { border: none; border-radius: 10px; padding: 12px 6px; color: #fff; font-weight: 800; font-size: 0.95rem; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .btn-trig .ico { font-size: 1.6rem; }
+  .t-stone { background: #4b5563; border: 1px solid #9ca3af; }
+  .t-branch { background: #92400e; border: 1px solid #f59e0b; }
+  .t-warn { background: #dc2626; border: 1px solid #f87171; }
+  .btn-note-sub { background: #374151; color: #e5e7eb; border: 1px solid #4b5563; border-radius: 6px; padding: 5px; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
+  .bottom-bar { display: flex; gap: 8px; }
+  .btn-action { flex: 1; padding: 10px; border: none; border-radius: 8px; font-weight: 700; font-size: 0.85rem; cursor: pointer; }
+  .btn-gps { background: #2563eb; color: #fff; }
+  .btn-share { background: #10b981; color: #064e3b; }
+  .btn-mode { background: #374151; color: #fff; border: 1px solid #6b7280; }
+  .btn-mode.active { background: #f59e0b; color: #111827; }
+  .custom-pin { font-size: 1.4rem; text-align: center; line-height: 30px; width: 34px; height: 34px; background: #111827; border-radius: 50%; border: 2px solid #fff; }
+  .popup-box { color: #111827; min-width: 180px; }
+  .btn-del-pin { margin-top: 8px; width: 100%; background: #10b981; color: #fff; border: none; padding: 8px; border-radius: 6px; font-weight: 700; cursor: pointer; }
+  .pick-btn { display: block; width: 100%; margin: 4px 0; padding: 7px; border: none; border-radius: 6px; color: #fff; font-weight: 700; cursor: pointer; text-align: left; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="stone-logo">&#129704;</div>
+    <div>
+      <div class="brand-title">Stein Trigger</div>
+      <div class="brand-sub">Creator: MARS</div>
+    </div>
+  </div>
+  <div class="datetime">
+    <div id="liveTime">--:--:--</div>
+    <span id="liveDate">--.--.----</span>
+  </div>
+</header>
+<div id="mapWrap">
+  <div id="toast">Gespeichert!</div>
+  <div id="map"></div>
+</div>
+<div class="controls">
+  <div class="trigger-grid">
+    <div class="trigger-col">
+      <button class="btn-trig t-stone" onclick="triggerGPS(1, false)"><span class="ico">&#129704;</span><span>Stein</span></button>
+      <button class="btn-note-sub" onclick="triggerGPS(1, true)">+ Notiz</button>
+    </div>
+    <div class="trigger-col">
+      <button class="btn-trig t-branch" onclick="triggerGPS(2, false)"><span class="ico">&#129717;</span><span>Äste / Baum</span></button>
+      <button class="btn-note-sub" onclick="triggerGPS(2, true)">+ Notiz</button>
+    </div>
+    <div class="trigger-col">
+      <button class="btn-trig t-warn" onclick="triggerGPS(3, false)"><span class="ico">&#9888;&#65039;</span><span>Achtung</span></button>
+      <button class="btn-note-sub" onclick="triggerGPS(3, true)">+ Notiz</button>
+    </div>
+  </div>
+  <div class="bottom-bar">
+    <button class="btn-action btn-gps" onclick="centerGPS()">Mein Standort</button>
+    <button class="btn-action btn-mode" id="mapClickBtn" onclick="toggleMapClick()">Auf Karte tippen: AUS</button>
+    <button class="btn-action btn-share" onclick="shareMap()">Karte teilen (<span id="countBadge">0</span>)</button>
+  </div>
+</div>
+
+<script>
+function updateClock() {
+  var d = new Date();
+  document.getElementById("liveTime").textContent = d.toLocaleTimeString("de-DE");
+  document.getElementById("liveDate").textContent = d.toLocaleDateString("de-DE");
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+function beep(t) {
+  try {
+    var Ctx = window.AudioContext || window.webkitAudioContext;
+    var c = new Ctx();
+    var o = c.createOscillator();
+    var g = c.createGain();
+    o.connect(g); g.connect(c.destination);
+    o.frequency.value = t === 1 ? 520 : (t === 2 ? 680 : 900);
+    g.gain.setValueAtTime(0.3, c.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.2);
+    o.start(); o.stop(c.currentTime + 0.2);
+  } catch(e) {}
+}
+
+function toast(m) {
+  var el = document.getElementById("toast");
+  el.textContent = m; el.style.display = "block";
+  setTimeout(function() { el.style.display = "none"; }, 1800);
+}
+
+var lat = 48.7369, lng = 11.1835, items = [], pins = {}, clickMode = false, map = null;
+var meta = { 1: { name: "Stein", ico: "&#129704;" }, 2: { name: "Äste/Baum", ico: "&#129717;" }, 3: { name: "Achtung", ico: "&#9888;&#65039;" } };
+
+function triggerGPS(t, ask) {
+  beep(t);
+  var note = ask ? (prompt("Notiz eingeben:") || "") : "";
+  addItem(lat, lng, t, note);
+  toast(meta[t].name + " markiert!");
+}
+
+function toggleMapClick() {
+  beep(1);
+  clickMode = !clickMode;
+  var b = document.getElementById("mapClickBtn");
+  b.classList.toggle("active", clickMode);
+  b.textContent = clickMode ? "Auf Karte tippen: AN" : "Auf Karte tippen: AUS";
+  if (clickMode) toast("Jetzt auf Karte klicken!");
+}
+
+function pickMap(la, ln, t) {
+  beep(t);
+  if (map) map.closePopup();
+  var note = prompt("Notiz (optional):") || "";
+  addItem(la, ln, t, note);
+  toast(meta[t].name + " gesetzt!");
+}
+
+function addItem(la, ln, t, note) {
+  var id = String(Date.now());
+  var time = new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+  var obj = { id: id, lat: la, lng: ln, t: t, note: note, time: time };
+  items.push(obj);
+  drawPin(obj);
+  localStorage.setItem("st_mars", JSON.stringify(items));
+  document.getElementById("countBadge").textContent = items.length;
+}
+
+function drawPin(obj) {
+  if (!map || !window.L) return;
+  var m = meta[obj.t] || meta[1];
+  var ic = L.divIcon({ className: "", html: "<div class=custom-pin>" + m.ico + "</div>", iconSize: L.point(34, 34), iconAnchor: L.point(17, 17) });
+  var html = "<div class=popup-box><b>" + m.name + "</b> (" + obj.time + ")<br>" + (obj.note ? "Notiz: " + obj.note + "<br>" : "") + "<button class=btn-del-pin onclick=delPin('" + obj.id + "')>Erledigt / Entfernen</button></div>";
+  pins[obj.id] = L.marker(L.latLng(obj.lat, obj.lng), { icon: ic }).addTo(map).bindPopup(html);
+}
+
+function delPin(id) {
+  beep(2);
+  if (map && pins[id]) { map.removeLayer(pins[id]); delete pins[id]; }
+  items = items.filter(function(x) { return x.id !== id; });
+  localStorage.setItem("st_mars", JSON.stringify(items));
+  document.getElementById("countBadge").textContent = items.length;
+  toast("Entfernt!");
+}
+
+function centerGPS() {
+  beep(1);
+  if (!navigator.geolocation) return alert("Kein GPS");
+  navigator.geolocation.getCurrentPosition(function(p) {
+    lat = p.coords.latitude; lng = p.coords.longitude;
+    if (map) map.setView(L.latLng(lat, lng), 18);
+    toast("Standort aktualisiert");
+  }, function() { alert("Am PC einfach Auf Karte tippen: AN nutzen!"); });
+}
+
+function shareMap() {
+  beep(1);
+  if (!items.length) return alert("Keine Marker gesetzt!");
+  var txt = "Stein Trigger (MARS):\n";
+  items.forEach(function(x, i) { txt += (i+1) + ". " + meta[x.t].name + " " + x.note + " https://google.com" + x.lat + "," + x.lng + "\n"; });
+  navigator.clipboard.writeText(txt);
+  alert("Marker-Liste kopiert!");
+}
+
+function startMap() {
+  map = L.map("map").setView(L.latLng(lat, lng), 16);
+    var t1 = "https://";
+  var t2 = "server" + ".arcgisonline.com";
+  var t3 = "/ArcGIS/rest/services/World_Imagery/MapServer/tile/";
+  var tile = t1 + t2 + t3 + "{z}/{y}/{x}";
+  L.tileLayer(tile, { maxZoom: 19 }).addTo(map);
+  map.on("click", function(e) {
+    if (!clickMode) return;
+    var la = e.latlng.lat, ln = e.latlng.lng;
+    L.popup().setLatLng(e.latlng).setContent("<div class=popup-box><b>Markieren:</b><button class=pick-btn style=background:#4b5563 onclick=pickMap("+la+","+ln+",1)>Stein</button><button class=pick-btn style=background:#92400e onclick=pickMap("+la+","+ln+",2)>Äste/Baum</button><button class=pick-btn style=background:#dc2626 onclick=pickMap("+la+","+ln+",3)>Achtung</button></div>").openOn(map);
+  });
+  var saved = localStorage.getItem("st_mars");
+  if (saved) {
+    items = JSON.parse(saved);
+    items.forEach(drawPin);
+    document.getElementById("countBadge").textContent = items.length;
+  }
+}
+
+var u1 = "https://";
+var u2 = "cdnjs" + ".cloudflare.com";
+var u3 = "/ajax/libs/leaflet/1.9.4/";
+
+var c = document.createElement("link");
+c.rel = "stylesheet";
+c.href = u1 + u2 + u3 + "leaflet.min.css";
+document.head.appendChild(c);
+
+var s = document.createElement("script");
+s.src = u1 + u2 + u3 + "leaflet.min.js";
+s.onload = startMap;
+document.head.appendChild(s);
+
+</script>
+</body>
+</html>
+
+
+
+
+
