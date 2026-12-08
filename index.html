@@ -132,7 +132,11 @@ function pickMap(la, ln, t) {
   beep(t);
   if (map) map.closePopup();
   var note = prompt("Notiz (optional):") || "";
-function drawPin(obj) {
+  addItem(la, ln, t, note);
+  toast(meta[t].name + " gesetzt!");
+}
+
+ function drawPin(obj) {
   if (!map || !window.L) return;
   var m = meta[obj.t] || meta[1];
   var noteBadge = obj.note ? "<div class=pin-note>" + obj.note + "</div>" : "";
