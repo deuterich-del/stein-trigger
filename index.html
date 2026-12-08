@@ -81,6 +81,7 @@
 </div>
 
 <script>
+ <script>
 function updateClock() {
   var d = new Date();
   document.getElementById("liveTime").textContent = d.toLocaleTimeString("de-DE");
@@ -109,10 +110,10 @@ function toast(m) {
   setTimeout(function() { el.style.display = "none"; }, 1800);
 }
 
-var lat = 48.7369, lng = 11.1835, items = [], pins = {}, clickMode = false, map = null;
+var lat = 48.7369, lng = 11.1835, items = [], pins = {}, clickMode = false, map = null, userPin = null;
 var meta = { 1: { name: "Stein", ico: "&#129704;" }, 2: { name: "Äste/Baum", ico: "&#129717;" }, 3: { name: "Achtung", ico: "&#9888;&#65039;" } };
 
-function triggerGPS(t, ask) {
+ function triggerGPS(t, ask) {
   beep(t);
   var note = ask ? (prompt("Notiz eingeben:") || "") : "";
   addItem(lat, lng, t, note);
@@ -136,6 +137,16 @@ function pickMap(la, ln, t) {
   toast(meta[t].name + " gesetzt!");
 }
 
+function addItem(la, ln, t, note) {
+  var id = String(Date.now());
+  var time = new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+  var obj = { id: id, lat: la, lng: ln, t: t, note: note, time: time };
+  items.push(obj);
+  drawPin(obj);
+  localStorage.setItem("st_mars", JSON.stringify(items));
+  document.getElementById("countBadge").textContent = items.length;
+}
+
  function drawPin(obj) {
   if (!map || !window.L) return;
   var m = meta[obj.t] || meta[1];
@@ -150,46 +161,64 @@ function pickMap(la, ln, t) {
   pins[obj.id] = L.marker(L.latLng(obj.lat, obj.lng), { icon: ic }).addTo(map).bindPopup(html);
 }
 
+function delPin(id) {
+  beep(2);
+  if (map && pins[id]) { map.removeLayer(pins[id]); delete pins[id]; }
+  items = items.filter(function(x) { return x.id !== id; });
+  localStorage.setItem("st_mars", JSON.stringify(items));
+  document.getElementById("countBadge").textContent = items.length;
+  toast("Entfernt!");
+}
+
+function showUserLocation(la, ln, zoomTo) {
+  lat = la; lng = ln;
+  if (!map || !window.L) return;
+  if (userPin) map.removeLayer(userPin);
+  userPin = L.circleMarker(L.latLng(lat, lng), { radius: 9, fillColor: "#3b82f6", color: "#fff", weight: 3, fillOpacity: 1 }).addTo(map).bindTooltip("Dein Standort");
+  if (zoomTo) map.setView(L.latLng(lat, lng), 18);
+}
+
+function centerGPS() {
+  beep(1);
+  if (!navigator.geolocation) return alert("Kein GPS verfügbar");
+  navigator.geolocation.getCurrentPosition(function(p) {
+    showUserLocation(p.coords.latitude, p.coords.longitude, true);
+    toast("Standort gefunden!");
+  }, function() { alert("Standort bitte im Browser zulassen!"); }, { enableHighAccuracy: true, timeout: 10000 });
+}
+
 function shareMap() {
   beep(1);
   if (!items.length) return alert("Keine Marker gesetzt!");
   var code = btoa(encodeURIComponent(JSON.stringify(items)));
   var link = window.location.origin + window.location.pathname + "?d=" + code;
   var txt = "Stein Trigger (MARS) - " + items.length + " Marker:\n";
-  items.forEach(function(x, i) {
-    txt += (i + 1) + ". " + meta[x.t].name + (x.note ? " (" + x.note + ")" : "") + "\n";
-  });
+  items.forEach(function(x, i) { txt += (i + 1) + ". " + meta[x.t].name + (x.note ? " (" + x.note + ")" : "") + "\n"; });
   txt += "\nKarte direkt oeffnen:\n" + link;
-
-  if (navigator.share) {
-    navigator.share({ title: "Stein Trigger Karte", text: txt });
-  } else {
-    navigator.clipboard.writeText(txt);
-    toast("Karten-Link in Zwischenablage kopiert!");
-  }
+  if (navigator.share) { navigator.share({ title: "Stein Trigger Karte", text: txt }); }
+  else { navigator.clipboard.writeText(txt); toast("Karten-Link kopiert!"); }
 }
-
 function startMap() {
   map = L.map("map").setView(L.latLng(lat, lng), 16);
   var t1 = "https://";
   var t2 = "server" + ".arcgisonline.com";
   var t3 = "/ArcGIS/rest/services/World_Imagery/MapServer/tile/";
-  var tile = t1 + t2 + t3 + "{z}/{y}/{x}";
-  L.tileLayer(tile, { maxZoom: 19 }).addTo(map);
+  L.tileLayer(t1 + t2 + t3 + "{z}/{y}/{x}", { maxZoom: 19 }).addTo(map);
 
   map.on("click", function(e) {
     if (!clickMode) return;
     var la = e.latlng.lat, ln = e.latlng.lng;
-    L.popup().setLatLng(e.latlng).setContent("<div class=popup-box><b>Markieren:</b><button class=pick-btn style=background:#4b5563 onclick=pickMap("+la+","+ln+",1)>Stein</button><button class=pick-btn style=background:#92400e onclick=pickMap("+la+","+ln+",2)>Aeste/Baum</button><button class=pick-btn style=background:#dc2626 onclick=pickMap("+la+","+ln+",3)>Achtung</button></div>").openOn(map);
+    L.popup().setLatLng(e.latlng).setContent("<div class=popup-box><b>Markieren:</b><button class=pick-btn style=background:#4b5563 onclick=pickMap("+la+","+ln+",1)>Stein</button><button class=pick-btn style=background:#92400e onclick=pickMap("+la+","+ln+",2)>Äste/Baum</button><button class=pick-btn style=background:#dc2626 onclick=pickMap("+la+","+ln+",3)>Achtung</button></div>").openOn(map);
   });
+
+  if (navigator.geolocation) {
+    navigator.geolocation.watchPosition(function(p) { showUserLocation(p.coords.latitude, p.coords.longitude, !userPin); }, null, { enableHighAccuracy: true });
+  }
 
   var params = new URLSearchParams(window.location.search);
   var shared = params.get("d");
   if (shared) {
-    try {
-      items = JSON.parse(decodeURIComponent(atob(shared)));
-      localStorage.setItem("st_mars", JSON.stringify(items));
-    } catch(e) {}
+    try { items = JSON.parse(decodeURIComponent(atob(shared))); localStorage.setItem("st_mars", JSON.stringify(items)); } catch(e) {}
   } else {
     var saved = localStorage.getItem("st_mars");
     if (saved) items = JSON.parse(saved);
@@ -202,23 +231,13 @@ function startMap() {
     map.setView(L.latLng(last.lat, last.lng), 17);
   }
 }
-var u2 = "cdnjs" + ".cloudflare.com";
-var u3 = "/ajax/libs/leaflet/1.9.4/";
 
-var c = document.createElement("link");
-c.rel = "stylesheet";
-c.href = u1 + u2 + u3 + "leaflet.min.css";
-document.head.appendChild(c);
-
-var s = document.createElement("script");
-s.src = u1 + u2 + u3 + "leaflet.min.js";
-s.onload = startMap;
-document.head.appendChild(s);
-
+var u1 = "https://", u2 = "cdnjs" + ".cloudflare.com", u3 = "/ajax/libs/leaflet/1.9.4/";
+var c = document.createElement("link"); c.rel = "stylesheet"; c.href = u1 + u2 + u3 + "leaflet.min.css"; document.head.appendChild(c);
+var s = document.createElement("script"); s.src = u1 + u2 + u3 + "leaflet.min.js"; s.onload = startMap; document.head.appendChild(s);
 </script>
 </body>
 </html>
-
 
 
 
