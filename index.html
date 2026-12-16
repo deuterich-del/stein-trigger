@@ -165,14 +165,21 @@ function delPin(id) {
   toast("Entfernt!");
 }
 
+var userPin = null;
+function showUserLocation(la, ln, zoomTo) {
+  lat = la; lng = ln;
+  if (!map || !window.L) return;
+  if (userPin) map.removeLayer(userPin);
+  userPin = L.circleMarker(L.latLng(lat, lng), { radius: 9, fillColor: "#3b82f6", color: "#fff", weight: 3, fillOpacity: 1 }).addTo(map).bindTooltip("Dein Standort");
+  if (zoomTo) map.setView(L.latLng(lat, lng), 18);
+}
 function centerGPS() {
   beep(1);
-  if (!navigator.geolocation) return alert("Kein GPS");
+  if (!navigator.geolocation) return alert("Kein GPS verfuegbar");
   navigator.geolocation.getCurrentPosition(function(p) {
-    lat = p.coords.latitude; lng = p.coords.longitude;
-    if (map) map.setView(L.latLng(lat, lng), 18);
-    toast("Standort aktualisiert");
-  }, function() { alert("Am PC einfach Auf Karte tippen: AN nutzen!"); });
+    showUserLocation(p.coords.latitude, p.coords.longitude, true);
+    toast("Standort gefunden!");
+  }, function() { alert("Bitte Standort im Handy / Browser erlauben!"); }, { enableHighAccuracy: true, timeout: 10000 });
 }
 
 function shareMap() {
@@ -191,6 +198,9 @@ function startMap() {
   var t3 = "/ArcGIS/rest/services/World_Imagery/MapServer/tile/";
   var tile = t1 + t2 + t3 + "{z}/{y}/{x}";
   L.tileLayer(tile, { maxZoom: 19 }).addTo(map);
+  if (navigator.geolocation) {
+    navigator.geolocation.watchPosition(function(p) { showUserLocation(p.coords.latitude, p.coords.longitude, !userPin); }, null, { enableHighAccuracy: true });
+  }
   map.on("click", function(e) {
     if (!clickMode) return;
     var la = e.latlng.lat, ln = e.latlng.lng;
