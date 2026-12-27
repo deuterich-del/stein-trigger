@@ -185,10 +185,24 @@ function centerGPS() {
 function shareMap() {
   beep(1);
   if (!items.length) return alert("Keine Marker gesetzt!");
-  var txt = "Stein Trigger (MARS):\n";
-  items.forEach(function(x, i) { txt += (i+1) + ". " + meta[x.t].name + " " + x.note + " https://google.com" + x.lat + "," + x.lng + "\n"; });
-  navigator.clipboard.writeText(txt);
-  alert("Marker-Liste kopiert!");
+  var code = btoa(encodeURIComponent(JSON.stringify(items)));
+  var link = window.location.origin + window.location.pathname + "?d=" + code;
+  var txt = "Stein Trigger (MARS) - " + items.length + " Marker:
+";
+  items.forEach(function(x, i) { txt += (i + 1) + ". " + meta[x.t].name + (x.note ? " (" + x.note + ")" : "") + "
+"; });
+  txt += "
+Karte direkt oeffnen:
+" + link;
+  if (navigator.share) {
+    navigator.share({ title: "Stein Trigger Karte", text: txt }).catch(function() {
+      navigator.clipboard.writeText(txt);
+      toast("Karten-Link kopiert!");
+    });
+  } else {
+    navigator.clipboard.writeText(txt);
+    toast("Karten-Link kopiert!");
+  }
 }
 
 function startMap() {
@@ -206,11 +220,22 @@ function startMap() {
     var la = e.latlng.lat, ln = e.latlng.lng;
     L.popup().setLatLng(e.latlng).setContent("<div class=popup-box><b>Markieren:</b><button class=pick-btn style=background:#4b5563 onclick=pickMap("+la+","+ln+",1)>Stein</button><button class=pick-btn style=background:#92400e onclick=pickMap("+la+","+ln+",2)>Äste/Baum</button><button class=pick-btn style=background:#dc2626 onclick=pickMap("+la+","+ln+",3)>Achtung</button></div>").openOn(map);
   });
-  var saved = localStorage.getItem("st_mars");
-  if (saved) {
-    items = JSON.parse(saved);
+  var params = new URLSearchParams(window.location.search);
+  var shared = params.get("d");
+  if (shared) {
+    try {
+      items = JSON.parse(decodeURIComponent(atob(shared)));
+      localStorage.setItem("st_mars", JSON.stringify(items));
+    } catch(e) {}
+  } else {
+    var saved = localStorage.getItem("st_mars");
+    if (saved) items = JSON.parse(saved);
+  }
+  if (items.length) {
     items.forEach(drawPin);
     document.getElementById("countBadge").textContent = items.length;
+    var last = items[items.length - 1];
+    map.setView(L.latLng(last.lat, last.lng), 17);
   }
 }
 
